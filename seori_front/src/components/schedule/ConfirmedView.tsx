@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { updateAssignmentsAPI } from "../../api/schedule";
-import type { ScheduleWeekDetail } from "../../api/schedule";
+import { reopenVotingAPI, updateAssignmentsAPI } from "../../api/schedule";
+import type { ScheduleWeek, ScheduleWeekDetail } from "../../api/schedule";
+import ReopenModal from "./ReopenModal";
 import { getStaffSummariesAPI, type StaffSummary } from "../../api/user";
 import { DAY_KO, formatShort } from "./scheduleUtils";
 import VoteTable from "./VoteTable";
@@ -12,6 +13,7 @@ interface Props {
   myId: string;
   isManagerOrAbove: boolean;
   onRefreshDetail: () => Promise<void>;
+  onUpdateWeekInfo: (updated: ScheduleWeek) => void;
   onError: (msg: string) => void;
 }
 
@@ -21,8 +23,10 @@ export default function ConfirmedView({
   myId,
   isManagerOrAbove,
   onRefreshDetail,
+  onUpdateWeekInfo,
   onError,
 }: Props) {
+  const [confirmingReopen, setConfirmingReopen] = useState(false);
   const [editingConfirmed, setEditingConfirmed] = useState(false);
   const [draftAssign, setDraftAssign] = useState<Set<string>>(new Set());
   const [showVoteHistory, setShowVoteHistory] = useState(false);
@@ -82,16 +86,31 @@ export default function ConfirmedView({
     }
   };
 
+  const handleReopen = async (votingDeadline: string) => {
+    setConfirmingReopen(false);
+    try {
+      const updated = await reopenVotingAPI(currentDetail.id, votingDeadline);
+      onUpdateWeekInfo(updated);
+    } catch {
+      onError("투표 재오픈에 실패했습니다.");
+    }
+  };
+
   return (
     <>
       <div className={styles.section}>
         <div className={styles.confirmedHeader}>
           <h3 className={styles.sectionTitle}>확정 일정</h3>
-          {isManagerOrAbove && !editingConfirmed && (
-            <button className={styles.editConfirmedBtn} onClick={openEditConfirmed}>
-              수정
-            </button>
-          )}
+          {isManagerOrAbove &&
+            (editingConfirmed ? (
+              <button className={styles.editConfirmedBtn} onClick={() => setConfirmingReopen(true)}>
+                투표 다시 열기
+              </button>
+            ) : (
+              <button className={styles.editConfirmedBtn} onClick={openEditConfirmed}>
+                수정
+              </button>
+            ))}
         </div>
 
         {!editingConfirmed ? (
@@ -186,6 +205,14 @@ export default function ConfirmedView({
           </div>
         )}
       </div>
+
+      {confirmingReopen && (
+        <ReopenModal
+          message={"투표를 다시 여시겠어요?\n배정된 인원이 있는 날짜는 확정 상태로 유지됩니다."}
+          onConfirm={handleReopen}
+          onCancel={() => setConfirmingReopen(false)}
+        />
+      )}
     </>
   );
 }

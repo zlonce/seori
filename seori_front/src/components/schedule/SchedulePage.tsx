@@ -22,11 +22,13 @@ import {
   formatDeadline,
   formatWeekRange,
   defaultDeadlineStr,
+  isFutureDeadline,
 } from "./scheduleUtils";
 import CreateWeekForm from "./CreateWeekForm";
 import VotingView from "./VotingView";
 import ClosedView from "./ClosedView";
 import ConfirmedView from "./ConfirmedView";
+import ConfirmedDates from "./ConfirmedDates";
 import WorkCalendar from "../staff/WorkCalendar";
 import WorkTimeList from "../staff/WorkTimeList";
 import styles from "./SchedulePage.module.css";
@@ -104,9 +106,20 @@ export default function SchedulePage() {
   const [customWeekStart, setCustomWeekStart] = useState("");
   const [editingDays, setEditingDays] = useState(false);
   const [draftDays, setDraftDays] = useState<boolean[]>([]);
+  const [draftDeadline, setDraftDeadline] = useState("");
 
   const week = weeks[weekIdx];
   const businessDates = currentDetail ? getBusinessDates(currentDetail) : [];
+  // 근무 배정이 있는 날짜는 확정일: 다시 연 투표에서는 보여주기만 함
+  const assignedDates = new Set(currentDetail?.assignments.map((a) => a.workDate));
+  const confirmedDates = businessDates.filter(({ date }) => assignedDates.has(date));
+  const openDates = businessDates.filter(({ date }) => !assignedDates.has(date));
+  const lockedDayIdxs = new Set(
+    currentDetail?.status === "CONFIRMED" ? [] : confirmedDates.map((d) => d.dayIdx),
+  );
+  const confirmedSection = currentDetail && confirmedDates.length > 0 && (
+    <ConfirmedDates dates={confirmedDates} assignments={currentDetail.assignments} />
+  );
 
   const nextWeekStart = (() => {
     if (weeks.length === 0) {
@@ -233,22 +246,43 @@ export default function SchedulePage() {
     }
   };
 
+  const openSettingsEditor = (target: ScheduleWeek) => {
+    setDraftDays([...target.businessDays]);
+    setDraftDeadline(target.votingDeadline.slice(0, 16));
+    setEditingDays(true);
+  };
+
+  // 다시 연 직후에는 요일을 추가할 수 있도록 설정 패널을 열어줌
+  const handleReopened = (updated: ScheduleWeek) => {
+    updateCachedWeekInfo(updated);
+    openSettingsEditor(updated);
+  };
+
   const handleSaveDays = async () => {
     if (!currentDetail) return;
+    const deadlineChanged = draftDeadline !== currentDetail.votingDeadline.slice(0, 16);
+    if (!draftDeadline || (deadlineChanged && !isFutureDeadline(draftDeadline))) {
+      showError("투표 마감일은 현재 이후의 시간을 선택해주세요.");
+      return;
+    }
     try {
-      const updated = await updateBusinessDaysAPI(currentDetail.id, draftDays);
+      const updated = await updateBusinessDaysAPI(currentDetail.id, draftDays, draftDeadline);
       updateCachedWeekInfo(updated);
       setEditingDays(false);
     } catch {
-      showError("영업일 수정에 실패했습니다.");
+      showError("투표 설정 수정에 실패했습니다.");
     }
   };
 
   const votingWeekIdx = weeks.map((w) => w.status).lastIndexOf("VOTING");
+  const votingDetail =
+    votingWeekIdx !== -1 ? cacheRef.current.get(weeks[votingWeekIdx].id) : undefined;
+  // 확정일에 남아있는 이전 투표는 제외하고 판단
   const hasVoted =
     !isOwner &&
-    votingWeekIdx !== -1 &&
-    (cacheRef.current.get(weeks[votingWeekIdx].id)?.votes.some((v) => v.userId === myId) ?? false);
+    (votingDetail?.votes.some(
+      (v) => v.userId === myId && !votingDetail.assignments.some((a) => a.workDate === v.availableDate),
+    ) ?? false);
 
   const goToVoting = () => {
     setTab("weekly");
@@ -424,10 +458,10 @@ export default function SchedulePage() {
                     className={styles.editDaysBtn}
                     onClick={editingDays
                       ? () => setEditingDays(false)
-                      : () => { if (currentDetail) { setDraftDays([...currentDetail.businessDays]); setEditingDays(true); } }
+                      : () => { if (currentDetail) openSettingsEditor(currentDetail); }
                     }
                   >
-                    {editingDays ? "닫기" : "영업일 수정"}
+                    {editingDays ? "닫기" : "투표 설정 수정"}
                   </button>
                 )}
               </>
@@ -439,20 +473,29 @@ export default function SchedulePage() {
         </button>
       </div>
 
-      {editingDays && (
+      {editingDays && currentDetail?.status !== "CONFIRMED" && (
         <div className={styles.editDaysPanel}>
-          <p className={styles.editDaysPanelTitle}>영업일 수정</p>
+          <p className={styles.editDaysPanelTitle}>투표 설정 수정</p>
+          <p className={styles.createFormHint}>영업일</p>
           <div className={styles.dayToggleGrid}>
             {DAY_KO.map((day, i) => (
               <button
                 key={i}
                 className={`${styles.dayToggleBtn} ${draftDays[i] ? styles.dayToggleBtnOn : styles.dayToggleBtnOff}`}
                 onClick={() => setDraftDays((prev) => prev.map((v, j) => (j === i ? !v : v)))}
+                disabled={lockedDayIdxs.has(i)}
               >
                 {day}
               </button>
             ))}
           </div>
+          <p className={styles.createFormHint} style={{ marginTop: 14 }}>투표 마감일</p>
+          <input
+            type="datetime-local"
+            className={styles.deadlineInput}
+            value={draftDeadline}
+            onChange={(e) => setDraftDeadline(e.target.value)}
+          />
           <div className={styles.formActions}>
             <button className={styles.cancelBtn} onClick={() => setEditingDays(false)}>취소</button>
             <button className={styles.submitBtn} onClick={handleSaveDays}>저장</button>
@@ -466,7 +509,8 @@ export default function SchedulePage() {
         <VotingView
           key={currentDetail.id}
           currentDetail={currentDetail}
-          businessDates={businessDates}
+          businessDates={openDates}
+          confirmedSection={confirmedSection}
           myId={myId}
           isManagerOrAbove={isManagerOrAbove}
           isOwner={isOwner}
@@ -478,23 +522,27 @@ export default function SchedulePage() {
 
       {!detailLoading && currentDetail?.status === "CLOSED" && (
         <ClosedView
+          key={currentDetail.id}
           currentDetail={currentDetail}
-          businessDates={businessDates}
+          businessDates={openDates}
+          confirmedSection={confirmedSection}
           myId={myId}
           isManagerOrAbove={isManagerOrAbove}
           onRefreshDetail={() => refreshDetail(currentDetail.id)}
-          onUpdateWeekInfo={updateCachedWeekInfo}
+          onUpdateWeekInfo={handleReopened}
           onError={showError}
         />
       )}
 
       {!detailLoading && currentDetail?.status === "CONFIRMED" && (
         <ConfirmedView
+          key={currentDetail.id}
           currentDetail={currentDetail}
           businessDates={businessDates}
           myId={myId}
           isManagerOrAbove={isManagerOrAbove}
           onRefreshDetail={() => refreshDetail(currentDetail.id)}
+          onUpdateWeekInfo={handleReopened}
           onError={showError}
         />
       )}
