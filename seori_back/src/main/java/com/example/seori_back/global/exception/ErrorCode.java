@@ -47,7 +47,9 @@ public enum ErrorCode {
     SCHEDULE_WEEK_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 생성된 주차입니다."),
     SCHEDULE_INVALID_STATUS(HttpStatus.BAD_REQUEST, "현재 상태에서 허용되지 않는 작업입니다."),
     SCHEDULE_ALREADY_CONFIRMED(HttpStatus.BAD_REQUEST, "확정된 일정의 영업일은 수정할 수 없습니다."),
-    INVALID_ASSIGNMENT_DATE(HttpStatus.BAD_REQUEST, "해당 주차의 영업일이 아닙니다.");
+    INVALID_ASSIGNMENT_DATE(HttpStatus.BAD_REQUEST, "해당 주차의 영업일이 아닙니다."),
+    SCHEDULE_DATE_ALREADY_CONFIRMED(HttpStatus.BAD_REQUEST, "이미 확정된 날짜는 변경할 수 없습니다."),
+    INVALID_VOTING_DEADLINE(HttpStatus.BAD_REQUEST, "투표 마감일은 현재 시각 이후여야 합니다.");
 
     private final HttpStatus status;
     private final String message;

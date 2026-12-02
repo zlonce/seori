@@ -8,6 +8,7 @@ import com.example.seori_back.schedule.domain.entity.WeekStatusEnum;
 import com.example.seori_back.schedule.dto.request.AssignmentItem;
 import com.example.seori_back.schedule.dto.request.AssignmentsRequestDto;
 import com.example.seori_back.schedule.dto.request.CreateScheduleWeekRequestDto;
+import com.example.seori_back.schedule.dto.request.ReopenVotingRequestDto;
 import com.example.seori_back.schedule.dto.request.SaveVotesRequestDto;
 import com.example.seori_back.schedule.dto.request.UpdateAssignmentsRequestDto;
 import com.example.seori_back.schedule.dto.request.UpdateBusinessDaysRequestDto;
@@ -73,6 +74,19 @@ public class ScheduleService {
         if (week.getStatus() == WeekStatusEnum.CONFIRMED) {
             throw new CustomException(ErrorCode.SCHEDULE_ALREADY_CONFIRMED);
         }
+
+        findConfirmedDates(weekId).forEach(date -> {
+            int offset = (int) ChronoUnit.DAYS.between(week.getWeekStartDate(), date);
+            if (!request.businessDays()[offset]) {
+                throw new CustomException(ErrorCode.SCHEDULE_DATE_ALREADY_CONFIRMED);
+            }
+        });
+
+        if (!request.votingDeadline().truncatedTo(ChronoUnit.MINUTES)
+                .isEqual(week.getVotingDeadline().truncatedTo(ChronoUnit.MINUTES))) {
+            validateFutureDeadline(request.votingDeadline());
+            week.updateVotingDeadline(request.votingDeadline());
+        }
         week.updateBusinessDays(request.businessDays());
         return ScheduleWeekResponseDto.from(week);
     }
@@ -88,12 +102,13 @@ public class ScheduleService {
     }
 
     @Transactional
-    public ScheduleWeekResponseDto reopenVoting(Long weekId) {
+    public ScheduleWeekResponseDto reopenVoting(Long weekId, ReopenVotingRequestDto request) {
         ScheduleWeek week = findWeek(weekId);
-        if (week.getStatus() != WeekStatusEnum.CLOSED) {
+        if (week.getStatus() == WeekStatusEnum.VOTING) {
             throw new CustomException(ErrorCode.SCHEDULE_INVALID_STATUS);
         }
-        week.reopen();
+        validateFutureDeadline(request.votingDeadline());
+        week.reopen(request.votingDeadline());
         return ScheduleWeekResponseDto.from(week);
     }
 
@@ -102,6 +117,11 @@ public class ScheduleService {
         ScheduleWeek week = findWeek(weekId);
         if (week.getStatus() != WeekStatusEnum.CLOSED) {
             throw new CustomException(ErrorCode.SCHEDULE_INVALID_STATUS);
+        }
+
+        Set<LocalDate> confirmedDates = findConfirmedDates(weekId);
+        if (request.assignments().stream().anyMatch(item -> confirmedDates.contains(item.workDate()))) {
+            throw new CustomException(ErrorCode.SCHEDULE_DATE_ALREADY_CONFIRMED);
         }
 
         createMissingShifts(week, request.assignments());
@@ -183,9 +203,16 @@ public class ScheduleService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        scheduleVoteRepository.deleteByWeekIdAndUserId(weekId, userId);
+        // 확정된 날짜의 기존 투표는 유지하고, 나머지 날짜의 투표만 교체
+        Set<LocalDate> confirmedDates = findConfirmedDates(weekId);
+        if (confirmedDates.isEmpty()) {
+            scheduleVoteRepository.deleteByWeekIdAndUserId(weekId, userId);
+        } else {
+            scheduleVoteRepository.deleteByWeekIdAndUserIdExcludingDates(weekId, userId, confirmedDates);
+        }
 
         List<ScheduleVote> votes = request.availableDates().stream()
+                .filter(date -> !confirmedDates.contains(date))
                 .map(date -> ScheduleVote.create(week, user, date))
                 .toList();
         scheduleVoteRepository.saveAll(votes);
@@ -197,6 +224,19 @@ public class ScheduleService {
         return workShiftRepository.findByWeekId(weekId).stream()
                 .map(ScheduleAssignmentResponseDto::from)
                 .toList();
+    }
+
+    private void validateFutureDeadline(LocalDateTime deadline) {
+        if (!deadline.isAfter(LocalDateTime.now())) {
+            throw new CustomException(ErrorCode.INVALID_VOTING_DEADLINE);
+        }
+    }
+
+    // 해당 주차에 근무 배정이 있는 날짜를 확정일로 간주
+    private Set<LocalDate> findConfirmedDates(Long weekId) {
+        return workShiftRepository.findByWeekId(weekId).stream()
+                .map(WorkShift::getWorkDate)
+                .collect(Collectors.toSet());
     }
 
     private ScheduleWeek findWeek(Long weekId) {

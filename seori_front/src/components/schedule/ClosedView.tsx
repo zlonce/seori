@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { confirmScheduleAPI, reopenVotingAPI } from "../../api/schedule";
 import type { ScheduleWeek, ScheduleWeekDetail } from "../../api/schedule";
 import ConfirmModal from "../common/ConfirmModal";
+import ReopenModal from "./ReopenModal";
 import { DAY_KO, formatShort } from "./scheduleUtils";
 import VoteTable from "./VoteTable";
 import styles from "./SchedulePage.module.css";
@@ -9,6 +10,7 @@ import styles from "./SchedulePage.module.css";
 interface Props {
   currentDetail: ScheduleWeekDetail;
   businessDates: Array<{ date: string; dayIdx: number }>;
+  confirmedSection: ReactNode;
   myId: string;
   isManagerOrAbove: boolean;
   onRefreshDetail: () => Promise<void>;
@@ -19,6 +21,7 @@ interface Props {
 export default function ClosedView({
   currentDetail,
   businessDates,
+  confirmedSection,
   myId,
   isManagerOrAbove,
   onRefreshDetail,
@@ -56,13 +59,13 @@ export default function ClosedView({
     }
   };
 
-  const handleReopen = async () => {
+  const handleReopen = async (votingDeadline: string) => {
     setConfirmingReopen(false);
     try {
-      const updated = await reopenVotingAPI(currentDetail.id);
+      const updated = await reopenVotingAPI(currentDetail.id, votingDeadline);
       onUpdateWeekInfo(updated);
     } catch {
-      onError("투표 재개에 실패했습니다.");
+      onError("투표 다시 열기에 실패했습니다.");
     }
   };
 
@@ -74,7 +77,10 @@ export default function ClosedView({
       </div>
 
       {!isManagerOrAbove ? (
-        <p className={styles.waitMsg}>일정 확정을 기다리는 중입니다.</p>
+        <>
+          {confirmedSection}
+          <p className={styles.waitMsg}>일정 확정을 기다리는 중입니다.</p>
+        </>
       ) : (
         <>
           <div className={styles.section}>
@@ -113,6 +119,7 @@ export default function ClosedView({
               })}
             </div>
           </div>
+          {confirmedSection}
           <button className={styles.confirmBtn} onClick={() => setConfirmingSchedule(true)}>
             일정 확정
           </button>
@@ -128,9 +135,8 @@ export default function ClosedView({
             />
           )}
           {confirmingReopen && (
-            <ConfirmModal
+            <ReopenModal
               message="투표를 다시 여시겠어요?"
-              confirmLabel="다시 열기"
               onConfirm={handleReopen}
               onCancel={() => setConfirmingReopen(false)}
             />

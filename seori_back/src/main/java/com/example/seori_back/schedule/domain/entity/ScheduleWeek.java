@@ -56,12 +56,17 @@ public class ScheduleWeek {
         this.businessDays = toBusinessDaysString(businessDays);
     }
 
+    public void updateVotingDeadline(LocalDateTime votingDeadline) {
+        this.votingDeadline = votingDeadline;
+    }
+
     public void close() {
         this.status = WeekStatusEnum.CLOSED;
     }
 
-    public void reopen() {
+    public void reopen(LocalDateTime votingDeadline) {
         this.status = WeekStatusEnum.VOTING;
+        this.votingDeadline = votingDeadline;
     }
 
     public void confirm() {

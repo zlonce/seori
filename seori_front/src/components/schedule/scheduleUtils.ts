@@ -57,6 +57,16 @@ export function defaultDeadlineStr(weekStart: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T21:00`;
 }
 
+export function tomorrowDeadlineStr(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${toLocalStr(d)}T21:00`;
+}
+
+export function isFutureDeadline(value: string): boolean {
+  return new Date(value).getTime() > Date.now();
+}
+
 export function formatWeekRange(weekStart: string): string {
   const s = new Date(weekStart + "T00:00:00");
   const e = new Date(weekStart + "T00:00:00");
