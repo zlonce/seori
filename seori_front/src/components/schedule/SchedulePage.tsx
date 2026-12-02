@@ -194,7 +194,7 @@ export default function SchedulePage() {
     if (existing) {
       const merged: ScheduleWeekDetail = { ...existing, ...updated };
       cacheRef.current.set(updated.id, merged);
-      if (currentDetail?.id === updated.id) setCurrentDetail(merged);
+      if (activeWeekIdRef.current === updated.id) setCurrentDetail(merged);
     }
   };
 
@@ -255,7 +255,7 @@ export default function SchedulePage() {
   // 다시 연 직후에는 요일을 추가할 수 있도록 설정 패널을 열어줌
   const handleReopened = (updated: ScheduleWeek) => {
     updateCachedWeekInfo(updated);
-    openSettingsEditor(updated);
+    if (activeWeekIdRef.current === updated.id) openSettingsEditor(updated);
   };
 
   const handleSaveDays = async () => {
