@@ -33,19 +33,25 @@ export const getWeeksAPI = () =>
 export const getWeekDetailAPI = (weekId: number) =>
   client.get<ScheduleWeekDetail>(`/schedule/${weekId}`).then((r) => r.data);
 
-export const createWeekAPI = (weekStartDate: string, businessDays: boolean[], votingDeadline: string) => {
-  const normalized = votingDeadline.length === 16 ? votingDeadline + ":00" : votingDeadline;
-  return client.post<ScheduleWeek>("/schedule", { weekStartDate, businessDays, votingDeadline: normalized }).then((r) => r.data);
-};
+const normalizeDeadline = (value: string) => (value.length === 16 ? value + ":00" : value);
 
-export const updateBusinessDaysAPI = (weekId: number, businessDays: boolean[]) =>
-  client.patch<ScheduleWeek>(`/schedule/${weekId}/business-days`, { businessDays }).then((r) => r.data);
+export const createWeekAPI = (weekStartDate: string, businessDays: boolean[], votingDeadline: string) =>
+  client
+    .post<ScheduleWeek>("/schedule", { weekStartDate, businessDays, votingDeadline: normalizeDeadline(votingDeadline) })
+    .then((r) => r.data);
+
+export const updateBusinessDaysAPI = (weekId: number, businessDays: boolean[], votingDeadline: string) =>
+  client
+    .patch<ScheduleWeek>(`/schedule/${weekId}/business-days`, { businessDays, votingDeadline: normalizeDeadline(votingDeadline) })
+    .then((r) => r.data);
 
 export const closeVotingAPI = (weekId: number) =>
   client.patch<ScheduleWeek>(`/schedule/${weekId}/close`).then((r) => r.data);
 
-export const reopenVotingAPI = (weekId: number) =>
-  client.patch<ScheduleWeek>(`/schedule/${weekId}/reopen`).then((r) => r.data);
+export const reopenVotingAPI = (weekId: number, votingDeadline: string) =>
+  client
+    .patch<ScheduleWeek>(`/schedule/${weekId}/reopen`, { votingDeadline: normalizeDeadline(votingDeadline) })
+    .then((r) => r.data);
 
 export const confirmScheduleAPI = (
   weekId: number,

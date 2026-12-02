@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { closeVotingAPI, saveVotesAPI } from "../../api/schedule";
 import type { ScheduleWeek, ScheduleWeekDetail } from "../../api/schedule";
 import ConfirmModal from "../common/ConfirmModal";
@@ -9,6 +9,7 @@ import styles from "./SchedulePage.module.css";
 interface Props {
   currentDetail: ScheduleWeekDetail;
   businessDates: Array<{ date: string; dayIdx: number }>;
+  confirmedSection: ReactNode;
   myId: string;
   isManagerOrAbove: boolean;
   isOwner: boolean;
@@ -20,6 +21,7 @@ interface Props {
 export default function VotingView({
   currentDetail,
   businessDates,
+  confirmedSection,
   myId,
   isManagerOrAbove,
   isOwner,
@@ -77,7 +79,13 @@ export default function VotingView({
 
   return (
     <>
-      {!isOwner && (
+      {businessDates.length === 0 && (
+        <p className={styles.waitMsg}>
+          투표할 날짜가 없습니다.{isManagerOrAbove && " 영업일 수정에서 요일을 추가해주세요."}
+        </p>
+      )}
+
+      {!isOwner && businessDates.length > 0 && (
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>내 투표</h3>
           <div className={styles.myVoteGrid}>
@@ -104,10 +112,14 @@ export default function VotingView({
         </div>
       )}
 
-      <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>투표 현황</h3>
-        <VoteTable businessDates={businessDates} votesFor={votesFor} myId={myId} />
-      </div>
+      {businessDates.length > 0 && (
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}>투표 현황</h3>
+          <VoteTable businessDates={businessDates} votesFor={votesFor} myId={myId} />
+        </div>
+      )}
+
+      {confirmedSection}
 
       {isManagerOrAbove && (
         <button className={styles.closeBtn} onClick={() => setConfirmingClose(true)}>
