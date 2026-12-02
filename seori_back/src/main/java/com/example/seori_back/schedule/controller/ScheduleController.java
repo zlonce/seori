@@ -2,6 +2,7 @@ package com.example.seori_back.schedule.controller;
 
 import com.example.seori_back.schedule.dto.request.AssignmentsRequestDto;
 import com.example.seori_back.schedule.dto.request.CreateScheduleWeekRequestDto;
+import com.example.seori_back.schedule.dto.request.ReopenVotingRequestDto;
 import com.example.seori_back.schedule.dto.request.SaveVotesRequestDto;
 import com.example.seori_back.schedule.dto.request.UpdateAssignmentsRequestDto;
 import com.example.seori_back.schedule.dto.request.UpdateBusinessDaysRequestDto;
@@ -66,8 +67,10 @@ public class ScheduleController {
 
     @PatchMapping("/{weekId}/reopen")
     @PreAuthorize("hasRole('OWNER') or hasRole('MANAGER')")
-    public ResponseEntity<ScheduleWeekResponseDto> reopenVoting(@PathVariable Long weekId) {
-        return ResponseEntity.ok(scheduleService.reopenVoting(weekId));
+    public ResponseEntity<ScheduleWeekResponseDto> reopenVoting(
+            @PathVariable Long weekId,
+            @RequestBody @Valid ReopenVotingRequestDto request) {
+        return ResponseEntity.ok(scheduleService.reopenVoting(weekId, request));
     }
 
     @PutMapping("/{weekId}/confirm")
