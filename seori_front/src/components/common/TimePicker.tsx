@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import styles from "./TimePicker.module.css";
 
 const ITEM_HEIGHT = 40;
-const SETTLE_MS = 90;
 
 interface Props {
   value: string;
@@ -22,7 +21,7 @@ interface WheelProps {
 
 function Wheel({ items, selected, onSelect }: WheelProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const reported = useRef<number | null>(null);
   const selectedIndex = Math.max(
     0,
     items.findIndex((i) => i.value === selected),
@@ -30,13 +29,14 @@ function Wheel({ items, selected, onSelect }: WheelProps) {
   const [liveIndex, setLiveIndex] = useState(selectedIndex);
 
   useLayoutEffect(() => {
+    const fromScroll = reported.current === selectedIndex;
+    reported.current = null;
+    if (fromScroll) return;
     const el = ref.current;
     if (el && Math.round(el.scrollTop / ITEM_HEIGHT) !== selectedIndex) {
       el.scrollTop = selectedIndex * ITEM_HEIGHT;
     }
   }, [selectedIndex]);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const handleScroll = () => {
     const el = ref.current;
@@ -46,10 +46,10 @@ function Wheel({ items, selected, onSelect }: WheelProps) {
       Math.max(0, Math.round(el.scrollTop / ITEM_HEIGHT)),
     );
     setLiveIndex(idx);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (items[idx].value !== selected) onSelect(items[idx].value);
-    }, SETTLE_MS);
+    if (items[idx].value !== selected) {
+      reported.current = idx;
+      onSelect(items[idx].value);
+    }
   };
 
   const scrollToIndex = (idx: number) => {
