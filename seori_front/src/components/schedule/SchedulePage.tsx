@@ -12,7 +12,6 @@ import {
 import { getMyWorkShiftsAPI, type WorkShiftResponse } from "../../api/workShift";
 import { getSpecialDaysAPI } from "../../api/specialDay";
 import {
-  DAY_KO,
   DEFAULT_BUSINESS_DAYS,
   PREFETCH_COUNT,
   BADGE_CLASS,
@@ -24,7 +23,7 @@ import {
   defaultDeadlineStr,
   isFutureDeadline,
 } from "./scheduleUtils";
-import CreateWeekForm from "./CreateWeekForm";
+import WeekFormModal from "./WeekFormModal";
 import VotingView from "./VotingView";
 import ClosedView from "./ClosedView";
 import ConfirmedView from "./ConfirmedView";
@@ -140,12 +139,11 @@ export default function SchedulePage() {
 
   // 선택한 날짜가 속한 주의 월요일로 보정
   const handleWeekStartChange = (value: string) => {
-    if (!value) { setCustomWeekStart(""); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); return; }
+    if (!value) { setCustomWeekStart(""); return; }
     const d = new Date(value + "T00:00:00");
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     const monday = toLocalStr(d);
     setCustomWeekStart(monday);
-    setNewWeekDeadline(defaultDeadlineStr(monday));
   };
 
   const resetCreateForm = () => {
@@ -274,6 +272,39 @@ export default function SchedulePage() {
     }
   };
 
+  const modalError = errorMsg;
+  const createModal = showCreateForm && (
+    <WeekFormModal
+      title="새 투표 주간"
+      weekStart={weekStart}
+      onWeekStartChange={handleWeekStartChange}
+      days={newWeekDays}
+      onDaysChange={setNewWeekDays}
+      deadline={newWeekDeadline}
+      onDeadlineChange={setNewWeekDeadline}
+      error={modalError}
+      submitLabel="생성"
+      onSubmit={handleSubmitCreate}
+      onCancel={resetCreateForm}
+    />
+  );
+  const settingsModal = editingDays && currentDetail && currentDetail.status !== "CONFIRMED" && (
+    <WeekFormModal
+      title="투표 설정 수정"
+      subtitle={formatWeekRange(currentDetail.weekStartDate)}
+      days={draftDays}
+      onDaysChange={setDraftDays}
+      lockedDays={lockedDayIdxs}
+      deadline={draftDeadline}
+      onDeadlineChange={setDraftDeadline}
+      error={modalError}
+      submitLabel="저장"
+      onSubmit={handleSaveDays}
+      onCancel={() => setEditingDays(false)}
+    />
+  );
+  const isModalOpen = Boolean(createModal || settingsModal);
+
   const votingWeekIdx = weeks.map((w) => w.status).lastIndexOf("VOTING");
   const votingDetail =
     votingWeekIdx !== -1 ? cacheRef.current.get(weeks[votingWeekIdx].id) : undefined;
@@ -381,27 +412,16 @@ export default function SchedulePage() {
           {isManagerOrAbove && (
             <button
               className={styles.createBtn}
-              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); }}
+              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr()); }}
             >
               + 주 생성
             </button>
           )}
         </div>
         {tabBar}
-        {showCreateForm && (
-          <CreateWeekForm
-            weekStart={weekStart}
-            onWeekStartChange={handleWeekStartChange}
-            newWeekDays={newWeekDays}
-            setNewWeekDays={setNewWeekDays}
-            votingDeadline={newWeekDeadline}
-            setVotingDeadline={setNewWeekDeadline}
-            onSubmit={handleSubmitCreate}
-            onCancel={resetCreateForm}
-          />
-        )}
-        {errorMsg && <p className={styles.waitMsg}>{errorMsg}</p>}
+        {errorMsg && !isModalOpen && <p className={styles.waitMsg}>{errorMsg}</p>}
         <p className={styles.waitMsg}>등록된 주차가 없습니다.</p>
+        {createModal}
       </div>
     );
   }
@@ -412,10 +432,10 @@ export default function SchedulePage() {
         {titleBtn}
         <div className={styles.headerActions}>
           {voteBtn}
-          {isManagerOrAbove && !showCreateForm && (
+          {isManagerOrAbove && (
             <button
               className={styles.createBtn}
-              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); }}
+              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr()); }}
             >
               + 주 생성
             </button>
@@ -425,20 +445,10 @@ export default function SchedulePage() {
 
       {tabBar}
 
-      {errorMsg && <p className={styles.waitMsg}>{errorMsg}</p>}
+      {errorMsg && !isModalOpen && <p className={styles.waitMsg}>{errorMsg}</p>}
 
-      {showCreateForm && (
-        <CreateWeekForm
-          weekStart={weekStart}
-          onWeekStartChange={handleWeekStartChange}
-          newWeekDays={newWeekDays}
-          setNewWeekDays={setNewWeekDays}
-          votingDeadline={newWeekDeadline}
-          setVotingDeadline={setNewWeekDeadline}
-          onSubmit={handleSubmitCreate}
-          onCancel={resetCreateForm}
-        />
-      )}
+      {createModal}
+      {settingsModal}
 
       <div className={styles.weekNav}>
         <button className={styles.navBtn} onClick={() => setWeekIdx((i) => i - 1)} disabled={weekIdx === 0}>
@@ -456,12 +466,9 @@ export default function SchedulePage() {
                 {isManagerOrAbove && (currentDetail?.status ?? week.status) !== "CONFIRMED" && (
                   <button
                     className={styles.editDaysBtn}
-                    onClick={editingDays
-                      ? () => setEditingDays(false)
-                      : () => { if (currentDetail) openSettingsEditor(currentDetail); }
-                    }
+                    onClick={() => { if (currentDetail) openSettingsEditor(currentDetail); }}
                   >
-                    {editingDays ? "닫기" : "투표 설정 수정"}
+                    투표 설정 수정
                   </button>
                 )}
               </>
@@ -472,36 +479,6 @@ export default function SchedulePage() {
           <ChevronRight size={20} />
         </button>
       </div>
-
-      {editingDays && currentDetail?.status !== "CONFIRMED" && (
-        <div className={styles.editDaysPanel}>
-          <p className={styles.editDaysPanelTitle}>투표 설정 수정</p>
-          <p className={styles.createFormHint}>영업일</p>
-          <div className={styles.dayToggleGrid}>
-            {DAY_KO.map((day, i) => (
-              <button
-                key={i}
-                className={`${styles.dayToggleBtn} ${draftDays[i] ? styles.dayToggleBtnOn : styles.dayToggleBtnOff}`}
-                onClick={() => setDraftDays((prev) => prev.map((v, j) => (j === i ? !v : v)))}
-                disabled={lockedDayIdxs.has(i)}
-              >
-                {day}
-              </button>
-            ))}
-          </div>
-          <p className={styles.createFormHint} style={{ marginTop: 14 }}>투표 마감일</p>
-          <input
-            type="datetime-local"
-            className={styles.deadlineInput}
-            value={draftDeadline}
-            onChange={(e) => setDraftDeadline(e.target.value)}
-          />
-          <div className={styles.formActions}>
-            <button className={styles.cancelBtn} onClick={() => setEditingDays(false)}>취소</button>
-            <button className={styles.submitBtn} onClick={handleSaveDays}>저장</button>
-          </div>
-        </div>
-      )}
 
       {detailLoading && <p className={styles.waitMsg}>불러오는 중...</p>}
 
