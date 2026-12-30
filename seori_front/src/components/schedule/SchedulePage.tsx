@@ -139,12 +139,11 @@ export default function SchedulePage() {
 
   // 선택한 날짜가 속한 주의 월요일로 보정
   const handleWeekStartChange = (value: string) => {
-    if (!value) { setCustomWeekStart(""); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); return; }
+    if (!value) { setCustomWeekStart(""); return; }
     const d = new Date(value + "T00:00:00");
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     const monday = toLocalStr(d);
     setCustomWeekStart(monday);
-    setNewWeekDeadline(defaultDeadlineStr(monday));
   };
 
   const resetCreateForm = () => {
@@ -414,7 +413,7 @@ export default function SchedulePage() {
           {isManagerOrAbove && (
             <button
               className={styles.createBtn}
-              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); }}
+              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr()); }}
             >
               + 주 생성
             </button>
@@ -437,7 +436,7 @@ export default function SchedulePage() {
           {isManagerOrAbove && (
             <button
               className={styles.createBtn}
-              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr(nextWeekStart)); }}
+              onClick={() => { setShowCreateForm(true); setNewWeekDeadline(defaultDeadlineStr()); }}
             >
               + 주 생성
             </button>
