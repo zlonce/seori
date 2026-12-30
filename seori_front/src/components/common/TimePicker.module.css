@@ -1,0 +1,75 @@
+.picker {
+  position: relative;
+  display: flex;
+  height: 200px; /* 40px × 5줄 */
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* 가운데 선택 영역 */
+.band {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 80px;
+  height: 40px;
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.wheel {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  padding: 80px 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* 위아래로 갈수록 흐려지게 */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 35%,
+    #000 65%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 35%,
+    #000 65%,
+    transparent 100%
+  );
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  font-size: 18px;
+  color: var(--color-text-faint);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--transition-fast);
+}
+
+.itemSelected {
+  color: var(--color-text);
+  font-weight: 600;
+}

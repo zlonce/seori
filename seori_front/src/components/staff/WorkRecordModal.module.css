@@ -76,12 +76,14 @@
   text-align: center;
   outline: none;
   box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
 }
 
-.input::-webkit-date-and-time-value {
-  text-align: center;
+.inputActive {
+  border-color: var(--color-primary);
 }
 
 .error {

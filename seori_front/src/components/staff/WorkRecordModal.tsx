@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WorkShiftResponse } from "../../api/workShift";
 import { updateWorkShiftAPI } from "../../api/workShift";
+import TimePicker from "../common/TimePicker";
 import styles from "./WorkRecordModal.module.css";
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 }
 
 const DEFAULT_START = "18:30";
-const DEFAULT_END = "22:00";
+const DEFAULT_END = "21:30";
 
 export default function WorkRecordModal({
   date,
@@ -23,6 +24,7 @@ export default function WorkRecordModal({
     record.startTime ?? DEFAULT_START,
   );
   const [endTime, setEndTime] = useState(record.endTime ?? DEFAULT_END);
+  const [active, setActive] = useState<"start" | "end" | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -61,28 +63,38 @@ export default function WorkRecordModal({
             <label className={styles.label} htmlFor="work-start-time">
               출근
             </label>
-            <input
+            <button
               id="work-start-time"
-              className={styles.input}
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-            />
+              type="button"
+              className={`${styles.input} ${active === "start" ? styles.inputActive : ""}`}
+              onClick={() => setActive(active === "start" ? null : "start")}
+            >
+              {startTime}
+            </button>
           </div>
           <span className={styles.dash}>~</span>
           <div className={styles.field}>
             <label className={styles.label} htmlFor="work-end-time">
               퇴근
             </label>
-            <input
+            <button
               id="work-end-time"
-              className={styles.input}
-              type="time"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-            />
+              type="button"
+              className={`${styles.input} ${active === "end" ? styles.inputActive : ""}`}
+              onClick={() => setActive(active === "end" ? null : "end")}
+            >
+              {endTime}
+            </button>
           </div>
         </div>
+
+        {active && (
+          <TimePicker
+            key={active}
+            value={active === "start" ? startTime : endTime}
+            onChange={active === "start" ? setStartTime : setEndTime}
+          />
+        )}
 
         {error && <p className={styles.error}>{error}</p>}
 
