@@ -114,14 +114,28 @@
 
 /* ── 마감일 입력 ── */
 .deadlineInput {
+  display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
   padding: 9px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+  background: #fff;
+  font-family: inherit;
   font-size: 14px;
   color: var(--color-text);
   box-sizing: border-box;
   outline: none;
+  /* iOS Safari: date/time 입력이 고유 너비로 컨테이너 밖으로 튀어나오는 문제 방지 */
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.deadlineInput::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
 }
 
 .deadlineInput:focus {
