@@ -50,11 +50,10 @@ export function formatDeadline(dl: string): string {
   return `${d.getMonth() + 1}/${d.getDate()}(${dow}) ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export function defaultDeadlineStr(weekStart: string): string {
-  if (!weekStart) return "";
-  const d = new Date(weekStart + "T00:00:00");
-  d.setDate(d.getDate() + 3);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T21:00`;
+export function defaultDeadlineStr(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  return `${toLocalStr(d)}T21:00`;
 }
 
 export function tomorrowDeadlineStr(): string {
