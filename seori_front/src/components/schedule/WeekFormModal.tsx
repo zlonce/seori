@@ -1,4 +1,5 @@
-import { DAY_KO } from "./scheduleUtils";
+import { DAY_KO, formatShort, getWeekDates } from "./scheduleUtils";
+import DeadlineField from "./DeadlineField";
 import modalStyles from "../common/ConfirmModal.module.css";
 import styles from "./SchedulePage.module.css";
 
@@ -19,6 +20,12 @@ interface Props {
   submitLabel: string;
   onSubmit: () => void;
   onCancel: () => void;
+}
+
+/** 월요일 날짜 ~ 일요일 날짜 (예: 1/4(월) ~ 1/10(일)) */
+function formatWeekLabel(weekStart: string): string {
+  const dates = getWeekDates(weekStart);
+  return `${formatShort(dates[0])}(${DAY_KO[0]}) ~ ${formatShort(dates[6])}(${DAY_KO[6]})`;
 }
 
 export default function WeekFormModal({
@@ -46,15 +53,23 @@ export default function WeekFormModal({
 
         {weekStart !== undefined && onWeekStartChange && (
           <div className={styles.formModalField}>
-            <p className={styles.createFormHint}>
-              시작일 (선택한 날짜가 속한 주 월요일로 맞춰집니다)
-            </p>
-            <input
-              type="date"
-              className={styles.deadlineInput}
-              value={weekStart}
-              onChange={(e) => onWeekStartChange(e.target.value)}
-            />
+            <p className={styles.createFormHint}>투표 주</p>
+            <div className={styles.weekPicker}>
+              <span className={styles.weekPickerLabel}>{formatWeekLabel(weekStart)}</span>
+              <input
+                type="date"
+                className={styles.weekPickerInput}
+                value={weekStart}
+                onChange={(e) => onWeekStartChange(e.target.value)}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker();
+                  } catch {
+                    /* showPicker 미지원 브라우저는 기본 동작 사용 */
+                  }
+                }}
+              />
+            </div>
           </div>
         )}
 
@@ -79,12 +94,7 @@ export default function WeekFormModal({
 
         <div className={styles.formModalField}>
           <p className={styles.createFormHint}>투표 마감일</p>
-          <input
-            type="datetime-local"
-            className={styles.deadlineInput}
-            value={deadline}
-            onChange={(e) => onDeadlineChange(e.target.value)}
-          />
+          <DeadlineField value={deadline} onChange={onDeadlineChange} />
         </div>
 
         {error && <p className={styles.fieldError}>{error}</p>}

@@ -276,7 +276,6 @@ export default function SchedulePage() {
   const createModal = showCreateForm && (
     <WeekFormModal
       title="새 투표 주간"
-      subtitle={formatWeekRange(weekStart)}
       weekStart={weekStart}
       onWeekStartChange={handleWeekStartChange}
       days={newWeekDays}

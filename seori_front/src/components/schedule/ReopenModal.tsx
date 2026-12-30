@@ -1,4 +1,5 @@
 import { useState } from "react";
+import DeadlineField from "./DeadlineField";
 import { isFutureDeadline, tomorrowDeadlineStr } from "./scheduleUtils";
 import modalStyles from "../common/ConfirmModal.module.css";
 import styles from "./SchedulePage.module.css";
@@ -27,11 +28,9 @@ export default function ReopenModal({ message, onConfirm, onCancel }: Props) {
         <p className={modalStyles.message} style={{ whiteSpace: "pre-line" }}>{message}</p>
         <label className={styles.modalField}>
           <span className={styles.createFormHint}>새 투표 마감일</span>
-          <input
-            type="datetime-local"
-            className={styles.deadlineInput}
+          <DeadlineField
             value={deadline}
-            onChange={(e) => { setDeadline(e.target.value); setInvalid(false); }}
+            onChange={(v) => { setDeadline(v); setInvalid(false); }}
           />
           {invalid && <span className={styles.fieldError}>현재 이후의 시간을 선택해주세요.</span>}
         </label>
